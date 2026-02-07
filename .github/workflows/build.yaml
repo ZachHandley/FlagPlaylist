@@ -22,10 +22,10 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Restore
-        run: dotnet restore Jellyfin.Plugin.FlagPlaylist/Jellyfin.Plugin.FlagPlaylist.csproj
+        run: dotnet restore
 
       - name: Build
-        run: dotnet build Jellyfin.Plugin.FlagPlaylist/Jellyfin.Plugin.FlagPlaylist.csproj --configuration Release --no-restore
+        run: dotnet build --configuration Release --no-restore
 
       - name: Install JPRM
         run: python3 -m pip install --user jprm
