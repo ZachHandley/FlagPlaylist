@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>FlagPlaylist Dashboard</title>
+</head>
+<body>
+    <div id="FlagPlaylistDashboardPage" data-role="page" class="page type-interior pluginConfigurationPage"
+         data-require="emby-button">
+        <div data-role="content">
+            <div class="content-primary">
+                <h2>Flagged Media Dashboard</h2>
+                <p>Items flagged by users as broken or corrupt.</p>
+
+                <!-- Stats -->
+                <div id="statsContainer" style="display:flex;gap:1.5em;margin-bottom:2em;flex-wrap:wrap;">
+                    <div class="stat-card" style="padding:1em;border-radius:8px;background:rgba(255,255,255,0.05);min-width:100px;text-align:center;">
+                        <div id="statPending" style="font-size:2em;font-weight:bold;color:#ff9800;">0</div>
+                        <div>Pending</div>
+                    </div>
+                    <div class="stat-card" style="padding:1em;border-radius:8px;background:rgba(255,255,255,0.05);min-width:100px;text-align:center;">
+                        <div id="statAutoSent" style="font-size:2em;font-weight:bold;color:#2196f3;">0</div>
+                        <div>Auto-sent</div>
+                    </div>
+                    <div class="stat-card" style="padding:1em;border-radius:8px;background:rgba(255,255,255,0.05);min-width:100px;text-align:center;">
+                        <div id="statApproved" style="font-size:2em;font-weight:bold;color:#4caf50;">0</div>
+                        <div>Approved</div>
+                    </div>
+                    <div class="stat-card" style="padding:1em;border-radius:8px;background:rgba(255,255,255,0.05);min-width:100px;text-align:center;">
+                        <div id="statDismissed" style="font-size:2em;font-weight:bold;color:#9e9e9e;">0</div>
+                        <div>Dismissed</div>
+                    </div>
+                    <div class="stat-card" style="padding:1em;border-radius:8px;background:rgba(255,255,255,0.05);min-width:100px;text-align:center;">
+                        <div id="statFailed" style="font-size:2em;font-weight:bold;color:#f44336;">0</div>
+                        <div>Failed</div>
+                    </div>
+                </div>
+
+                <!-- Filter -->
+                <div style="margin-bottom:1em;display:flex;gap:1em;align-items:center;">
+                    <label>Show: </label>
+                    <select id="filterStatus" style="padding:0.4em;border-radius:4px;background:rgba(255,255,255,0.1);color:inherit;border:1px solid rgba(255,255,255,0.2);">
+                        <option value="all">All</option>
+                        <option value="Pending" selected>Pending</option>
+                        <option value="AutoSent">Auto-sent</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Dismissed">Dismissed</option>
+                        <option value="Failed">Failed</option>
+                    </select>
+                    <button id="btnRefresh" type="button" is="emby-button" class="raised" onclick="FlagDashboard.loadData()">
+                        <span>Refresh</span>
+                    </button>
+                </div>
+
+                <!-- Table -->
+                <div style="overflow-x:auto;">
+                    <table id="flagsTable" style="width:100%;border-collapse:collapse;">
+                        <thead>
+                            <tr style="border-bottom:2px solid rgba(255,255,255,0.1);">
+                                <th style="text-align:left;padding:0.8em 0.5em;">Media</th>
+                                <th style="text-align:left;padding:0.8em 0.5em;">Type</th>
+                                <th style="text-align:left;padding:0.8em 0.5em;">Flagged By</th>
+                                <th style="text-align:left;padding:0.8em 0.5em;">When</th>
+                                <th style="text-align:left;padding:0.8em 0.5em;">Status</th>
+                                <th style="text-align:left;padding:0.8em 0.5em;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="flagsBody">
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="noFlags" style="display:none;text-align:center;padding:3em;color:#9e9e9e;">
+                    No flagged items found.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        var FlagDashboard = {
+            refreshInterval: null,
+
+            loadData: function () {
+                FlagDashboard.loadStats();
+                FlagDashboard.loadFlags();
+            },
+
+            loadStats: function () {
+                ApiClient.fetch({
+                    url: ApiClient.getUrl('FlagPlaylist/Stats'),
+                    type: 'GET',
+                    dataType: 'json'
+                }).then(function (stats) {
+                    document.getElementById('statPending').textContent = stats.pending;
+                    document.getElementById('statAutoSent').textContent = stats.autoSent;
+                    document.getElementById('statApproved').textContent = stats.approved;
+                    document.getElementById('statDismissed').textContent = stats.dismissed;
+                    document.getElementById('statFailed').textContent = stats.failed;
+                }).catch(function () {
+                    // Stats endpoint might not be ready yet
+                });
+            },
+
+            loadFlags: function () {
+                var filter = document.getElementById('filterStatus').value;
+                var url = filter === 'all' || filter === 'Pending'
+                    ? 'FlagPlaylist/Flags' + (filter === 'Pending' ? '/Pending' : '')
+                    : 'FlagPlaylist/Flags';
+
+                ApiClient.fetch({
+                    url: ApiClient.getUrl(url),
+                    type: 'GET',
+                    dataType: 'json'
+                }).then(function (flags) {
+                    if (filter !== 'all' && filter !== 'Pending') {
+                        flags = flags.filter(function (f) { return f.Status === filter; });
+                    }
+
+                    var tbody = document.getElementById('flagsBody');
+                    var noFlags = document.getElementById('noFlags');
+
+                    if (flags.length === 0) {
+                        tbody.innerHTML = '';
+                        noFlags.style.display = 'block';
+                        return;
+                    }
+
+                    noFlags.style.display = 'none';
+                    tbody.innerHTML = flags.map(function (flag) {
+                        var displayName = flag.SeriesName
+                            ? flag.SeriesName + ' S' + String(flag.SeasonNumber || 0).padStart(2, '0') + 'E' + String(flag.EpisodeNumber || 0).padStart(2, '0') + ' - ' + flag.ItemName
+                            : flag.ItemName;
+
+                        var statusColor = {
+                            'Pending': '#ff9800',
+                            'AutoSent': '#2196f3',
+                            'Approved': '#4caf50',
+                            'Dismissed': '#9e9e9e',
+                            'Failed': '#f44336'
+                        }[flag.Status] || '#fff';
+
+                        var actions = '';
+                        if (flag.Status === 'Pending' || flag.Status === 'Failed') {
+                            actions = '<button type="button" is="emby-button" class="raised" style="background:#4caf50;color:#fff;margin:0.2em;" onclick="FlagDashboard.approveFlag(\'' + flag.Id + '\')"><span>Approve</span></button>' +
+                                '<button type="button" is="emby-button" class="raised" style="background:#ff9800;color:#fff;margin:0.2em;" onclick="FlagDashboard.dismissFlag(\'' + flag.Id + '\')"><span>Dismiss</span></button>';
+                        }
+                        actions += '<button type="button" is="emby-button" class="raised" style="background:#f44336;color:#fff;margin:0.2em;" onclick="FlagDashboard.deleteFlag(\'' + flag.Id + '\')"><span>Delete</span></button>';
+
+                        var timestamp = new Date(flag.Timestamp).toLocaleString();
+                        var statusText = flag.Status;
+                        if (flag.ErrorMessage) {
+                            statusText += ' - ' + flag.ErrorMessage;
+                        }
+                        if (flag.ArrInstanceName) {
+                            statusText += ' (' + flag.ArrInstanceName + ')';
+                        }
+
+                        return '<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">' +
+                            '<td style="padding:0.8em 0.5em;">' + FlagDashboard.escapeHtml(displayName) + '</td>' +
+                            '<td style="padding:0.8em 0.5em;">' + FlagDashboard.escapeHtml(flag.ItemType) + '</td>' +
+                            '<td style="padding:0.8em 0.5em;">' + FlagDashboard.escapeHtml(flag.UserName) + '</td>' +
+                            '<td style="padding:0.8em 0.5em;">' + timestamp + '</td>' +
+                            '<td style="padding:0.8em 0.5em;color:' + statusColor + ';">' + FlagDashboard.escapeHtml(statusText) + '</td>' +
+                            '<td style="padding:0.8em 0.5em;white-space:nowrap;">' + actions + '</td>' +
+                            '</tr>';
+                    }).join('');
+                }).catch(function (err) {
+                    console.error('Failed to load flags:', err);
+                });
+            },
+
+            approveFlag: function (flagId) {
+                if (!confirm('Send this item to Radarr/Sonarr for delete + re-fetch?')) {
+                    return;
+                }
+
+                Dashboard.showLoadingMsg();
+                ApiClient.fetch({
+                    url: ApiClient.getUrl('FlagPlaylist/Flags/' + flagId + '/Approve'),
+                    type: 'POST'
+                }).then(function () {
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert('Item approved and sent to *arr service.');
+                    FlagDashboard.loadData();
+                }).catch(function (err) {
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert('Failed to process item. Check server logs.');
+                    FlagDashboard.loadData();
+                });
+            },
+
+            dismissFlag: function (flagId) {
+                Dashboard.showLoadingMsg();
+                ApiClient.fetch({
+                    url: ApiClient.getUrl('FlagPlaylist/Flags/' + flagId + '/Dismiss'),
+                    type: 'POST'
+                }).then(function () {
+                    Dashboard.hideLoadingMsg();
+                    FlagDashboard.loadData();
+                }).catch(function () {
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert('Failed to dismiss flag.');
+                });
+            },
+
+            deleteFlag: function (flagId) {
+                if (!confirm('Delete this flag record permanently?')) {
+                    return;
+                }
+
+                Dashboard.showLoadingMsg();
+                ApiClient.fetch({
+                    url: ApiClient.getUrl('FlagPlaylist/Flags/' + flagId),
+                    type: 'DELETE'
+                }).then(function () {
+                    Dashboard.hideLoadingMsg();
+                    FlagDashboard.loadData();
+                }).catch(function () {
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert('Failed to delete flag.');
+                });
+            },
+
+            escapeHtml: function (str) {
+                if (!str) return '';
+                var div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            }
+        };
+
+        document.getElementById('filterStatus').addEventListener('change', function () {
+            FlagDashboard.loadFlags();
+        });
+
+        document.querySelector('#FlagPlaylistDashboardPage').addEventListener('pageshow', function () {
+            FlagDashboard.loadData();
+            // Auto-refresh every 30 seconds
+            FlagDashboard.refreshInterval = setInterval(FlagDashboard.loadData, 30000);
+        });
+
+        document.querySelector('#FlagPlaylistDashboardPage').addEventListener('pagehide', function () {
+            if (FlagDashboard.refreshInterval) {
+                clearInterval(FlagDashboard.refreshInterval);
+                FlagDashboard.refreshInterval = null;
+            }
+        });
+    </script>
+</body>
+</html>

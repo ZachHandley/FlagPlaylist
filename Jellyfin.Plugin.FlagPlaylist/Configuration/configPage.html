@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>FlagPlaylist</title>
+</head>
+<body>
+    <div id="FlagPlaylistConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+         data-require="emby-input,emby-button,emby-checkbox,emby-select">
+        <div data-role="content">
+            <div class="content-primary">
+                <h2>FlagPlaylist Configuration</h2>
+                <p>Configure per-user flag playlists for reporting broken media with Radarr/Sonarr integration.</p>
+
+                <form id="FlagPlaylistConfigForm">
+                    <!-- General Settings -->
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">General Settings</h3>
+
+                        <div class="inputContainer">
+                            <label class="inputLabel" for="txtPlaylistName">Flag Playlist Name</label>
+                            <input id="txtPlaylistName" type="text" is="emby-input" />
+                            <div class="fieldDescription">Name of the playlist created for each user. Users add items here to flag them.</div>
+                        </div>
+
+                        <div class="inputContainer">
+                            <label class="inputLabel" for="txtPollInterval">Poll Interval (minutes)</label>
+                            <input id="txtPollInterval" type="number" min="1" max="60" is="emby-input" />
+                            <div class="fieldDescription">How often to check playlists for newly flagged items.</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label>
+                                <input id="chkAutoWebhook" type="checkbox" is="emby-checkbox" />
+                                <span>Auto-send to *arr services</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">When enabled, flagged items are automatically processed (blacklisted, deleted, re-searched). When disabled, items appear in the dashboard for manual review.</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label>
+                                <input id="chkDeleteBeforeResearch" type="checkbox" is="emby-checkbox" />
+                                <span>Delete file before re-searching</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Delete the existing media file before triggering a new search.</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label>
+                                <input id="chkBlacklist" type="checkbox" is="emby-checkbox" />
+                                <span>Blacklist release before deleting</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Add the current release to the blocklist so the same file won't be re-downloaded.</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label>
+                                <input id="chkRemoveFromPlaylist" type="checkbox" is="emby-checkbox" />
+                                <span>Remove items from playlist after processing</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Automatically remove items from the user's flag playlist once they've been detected.</div>
+                        </div>
+                    </div>
+
+                    <!-- Radarr Instances -->
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Radarr Instances</h3>
+                        <div id="radarrInstances"></div>
+                        <button id="btnAddRadarr" type="button" is="emby-button" class="raised button-alt block">
+                            <span>Add Radarr Instance</span>
+                        </button>
+                    </div>
+
+                    <!-- Sonarr Instances -->
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Sonarr Instances</h3>
+                        <div id="sonarrInstances"></div>
+                        <button id="btnAddSonarr" type="button" is="emby-button" class="raised button-alt block">
+                            <span>Add Sonarr Instance</span>
+                        </button>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block">
+                            <span>Save</span>
+                        </button>
+                    </div>
+                </form>
+
+                <div style="margin-top: 2em;">
+                    <a href="configurationpage?name=FlagPlaylist%20Dashboard" is="emby-button" class="raised">
+                        <span>Open Flag Dashboard</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        var FlagPlaylistConfig = {
+            pluginId: 'b3f7c8d1-4a2e-4f6b-9c1d-8e5a3f7b2c4d',
+
+            createInstanceHtml: function (instance, type) {
+                var id = instance.Id || FlagPlaylistConfig.generateId();
+                return '<div class="arrInstance verticalSection-innerContent" data-id="' + id + '" data-type="' + type + '">' +
+                    '<div style="display:flex;gap:1em;align-items:flex-end;flex-wrap:wrap;">' +
+                    '<div class="inputContainer" style="flex:1;min-width:150px;">' +
+                    '<label class="inputLabel">Name</label>' +
+                    '<input type="text" class="arr-name" value="' + (instance.Name || '') + '" is="emby-input" />' +
+                    '</div>' +
+                    '<div class="inputContainer" style="flex:2;min-width:250px;">' +
+                    '<label class="inputLabel">URL</label>' +
+                    '<input type="text" class="arr-url" value="' + (instance.Url || '') + '" placeholder="http://localhost:' + (type === 'Radarr' ? '7878' : '8989') + '" is="emby-input" />' +
+                    '</div>' +
+                    '<div class="inputContainer" style="flex:2;min-width:200px;">' +
+                    '<label class="inputLabel">API Key</label>' +
+                    '<input type="password" class="arr-apikey" value="' + (instance.ApiKey || '') + '" is="emby-input" />' +
+                    '</div>' +
+                    '<div style="display:flex;gap:0.5em;padding-bottom:1em;">' +
+                    '<label style="display:flex;align-items:center;gap:0.3em;">' +
+                    '<input type="checkbox" class="arr-enabled" ' + (instance.Enabled !== false ? 'checked' : '') + ' is="emby-checkbox" />' +
+                    '<span>Enabled</span>' +
+                    '</label>' +
+                    '<button type="button" class="raised btn-test" is="emby-button" onclick="FlagPlaylistConfig.testInstance(this)"><span>Test</span></button>' +
+                    '<button type="button" class="raised btn-remove" is="emby-button" style="color:#f44;" onclick="FlagPlaylistConfig.removeInstance(this)"><span>Remove</span></button>' +
+                    '</div>' +
+                    '</div>' +
+                    '</div>';
+            },
+
+            generateId: function () {
+                return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+                    var r = Math.random() * 16 | 0;
+                    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+                });
+            },
+
+            loadConfig: function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(FlagPlaylistConfig.pluginId).then(function (config) {
+                    document.getElementById('txtPlaylistName').value = config.FlagPlaylistName || 'Broken Stuff';
+                    document.getElementById('txtPollInterval').value = config.PollIntervalMinutes || 5;
+                    document.getElementById('chkAutoWebhook').checked = config.AutoWebhookEnabled || false;
+                    document.getElementById('chkDeleteBeforeResearch').checked = config.DeleteBeforeResearch !== false;
+                    document.getElementById('chkBlacklist').checked = config.BlacklistRelease !== false;
+                    document.getElementById('chkRemoveFromPlaylist').checked = config.RemoveFromPlaylistAfterProcessing !== false;
+
+                    var radarrContainer = document.getElementById('radarrInstances');
+                    radarrContainer.innerHTML = '';
+                    (config.RadarrInstances || []).forEach(function (inst) {
+                        radarrContainer.innerHTML += FlagPlaylistConfig.createInstanceHtml(inst, 'Radarr');
+                    });
+
+                    var sonarrContainer = document.getElementById('sonarrInstances');
+                    sonarrContainer.innerHTML = '';
+                    (config.SonarrInstances || []).forEach(function (inst) {
+                        sonarrContainer.innerHTML += FlagPlaylistConfig.createInstanceHtml(inst, 'Sonarr');
+                    });
+
+                    Dashboard.hideLoadingMsg();
+                });
+            },
+
+            saveConfig: function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(FlagPlaylistConfig.pluginId).then(function (config) {
+                    config.FlagPlaylistName = document.getElementById('txtPlaylistName').value;
+                    config.PollIntervalMinutes = parseInt(document.getElementById('txtPollInterval').value) || 5;
+                    config.AutoWebhookEnabled = document.getElementById('chkAutoWebhook').checked;
+                    config.DeleteBeforeResearch = document.getElementById('chkDeleteBeforeResearch').checked;
+                    config.BlacklistRelease = document.getElementById('chkBlacklist').checked;
+                    config.RemoveFromPlaylistAfterProcessing = document.getElementById('chkRemoveFromPlaylist').checked;
+
+                    config.RadarrInstances = FlagPlaylistConfig.collectInstances('radarrInstances', 0);
+                    config.SonarrInstances = FlagPlaylistConfig.collectInstances('sonarrInstances', 1);
+
+                    ApiClient.updatePluginConfiguration(FlagPlaylistConfig.pluginId, config).then(function () {
+                        Dashboard.processPluginConfigurationUpdateResult();
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+            },
+
+            collectInstances: function (containerId, serviceType) {
+                var instances = [];
+                var container = document.getElementById(containerId);
+                var divs = container.querySelectorAll('.arrInstance');
+
+                divs.forEach(function (div) {
+                    instances.push({
+                        Id: div.getAttribute('data-id'),
+                        Name: div.querySelector('.arr-name').value,
+                        Url: div.querySelector('.arr-url').value,
+                        ApiKey: div.querySelector('.arr-apikey').value,
+                        Enabled: div.querySelector('.arr-enabled').checked,
+                        ServiceType: serviceType
+                    });
+                });
+
+                return instances;
+            },
+
+            testInstance: function (btn) {
+                var div = btn.closest('.arrInstance');
+                var instanceId = div.getAttribute('data-id');
+
+                btn.textContent = 'Testing...';
+                btn.disabled = true;
+
+                ApiClient.fetch({
+                    url: ApiClient.getUrl('FlagPlaylist/Test/' + instanceId),
+                    type: 'GET',
+                    dataType: 'json'
+                }).then(function (result) {
+                    btn.textContent = result.success ? 'Connected!' : 'Failed';
+                    btn.style.color = result.success ? '#4caf50' : '#f44336';
+                    btn.disabled = false;
+                    setTimeout(function () {
+                        btn.textContent = 'Test';
+                        btn.style.color = '';
+                    }, 3000);
+                }).catch(function () {
+                    btn.textContent = 'Error';
+                    btn.style.color = '#f44336';
+                    btn.disabled = false;
+                    setTimeout(function () {
+                        btn.textContent = 'Test';
+                        btn.style.color = '';
+                    }, 3000);
+                });
+            },
+
+            removeInstance: function (btn) {
+                btn.closest('.arrInstance').remove();
+            }
+        };
+
+        document.getElementById('btnAddRadarr').addEventListener('click', function () {
+            document.getElementById('radarrInstances').innerHTML +=
+                FlagPlaylistConfig.createInstanceHtml({ Enabled: true }, 'Radarr');
+        });
+
+        document.getElementById('btnAddSonarr').addEventListener('click', function () {
+            document.getElementById('sonarrInstances').innerHTML +=
+                FlagPlaylistConfig.createInstanceHtml({ Enabled: true }, 'Sonarr');
+        });
+
+        document.getElementById('FlagPlaylistConfigForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            FlagPlaylistConfig.saveConfig();
+            return false;
+        });
+
+        document.querySelector('#FlagPlaylistConfigPage').addEventListener('pageshow', function () {
+            FlagPlaylistConfig.loadConfig();
+        });
+    </script>
+</body>
+</html>

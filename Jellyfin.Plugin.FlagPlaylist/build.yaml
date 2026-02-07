@@ -1,0 +1,24 @@
+---
+name: "FlagPlaylist"
+guid: "b3f7c8d1-4a2e-4f6b-9c1d-8e5a3f7b2c4d"
+version: "1.0.0.0"
+targetAbi: "10.10.0.0"
+framework: "net8.0"
+overview: "Per-user flag playlists for reporting broken media with Radarr/Sonarr integration."
+description: >
+  Creates a configurable playlist (default: 'Broken Stuff') for each Jellyfin user.
+  When users add broken media to their playlist, the plugin detects it and can
+  automatically or manually trigger Radarr/Sonarr to blacklist, delete, and
+  re-search for the content. Supports multiple Radarr/Sonarr instances.
+category: "General"
+owner: "zachhandley"
+artifacts:
+  - "Jellyfin.Plugin.FlagPlaylist.dll"
+changelog: |
+  ## v1.0.0.0
+  - Initial release
+  - Per-user flag playlist creation
+  - Radarr and Sonarr integration (multiple instances)
+  - Auto-webhook and manual review modes
+  - Blacklist release before delete
+  - Admin configuration and dashboard pages
