@@ -1,7 +1,7 @@
 ---
 name: "FlagPlaylist"
 guid: "b3f7c8d1-4a2e-4f6b-9c1d-8e5a3f7b2c4d"
-version: "1.0.0.0"
+version: 1
 targetAbi: "10.10.0.0"
 framework: "net8.0"
 overview: "Per-user flag playlists for reporting broken media with Radarr/Sonarr integration."
@@ -14,7 +14,7 @@ category: "General"
 owner: "zachhandley"
 artifacts:
   - "Jellyfin.Plugin.FlagPlaylist.dll"
-changelog: |
+changelog: |-
   ## v1.0.0.0
   - Initial release
   - Per-user flag playlist creation
@@ -22,3 +22,4 @@ changelog: |
   - Auto-webhook and manual review modes
   - Blacklist release before delete
   - Admin configuration and dashboard pages
+  - Sidebar dashboard for admins

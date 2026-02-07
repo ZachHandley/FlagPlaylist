@@ -1,0 +1,69 @@
+name: Publish Plugin Repository
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup gh-pages branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          mkdir -p repo
+
+          # Try to checkout gh-pages, create it if it doesn't exist
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null 2>&1; then
+            git worktree add repo gh-pages
+          else
+            git worktree add --detach repo
+            cd repo
+            git checkout --orphan gh-pages
+            git rm -rf . 2>/dev/null || true
+            echo "[]" > manifest.json
+            git add manifest.json
+            git commit -m "Initialize plugin repository"
+            git push origin gh-pages
+          fi
+
+      - name: Install JPRM
+        run: python3 -m pip install --user jprm
+
+      - name: Download release zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p release
+          gh release download "${{ github.event.release.tag_name }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "*.zip" \
+            --dir ./release
+
+      - name: Add to repository manifest
+        run: |
+          python3 -m jprm --verbosity=debug repo add \
+            --url="https://github.com/${{ github.repository }}/releases/download/${{ github.event.release.tag_name }}/" \
+            ./repo \
+            ./release/*.zip
+
+      - name: Commit and push manifest
+        working-directory: ./repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Update manifest for ${{ github.event.release.tag_name }}"
+          git push origin gh-pages
