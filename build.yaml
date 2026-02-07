@@ -12,6 +12,7 @@ description: >
   re-search for the content. Supports multiple Radarr/Sonarr instances.
 category: "General"
 owner: "zachhandley"
+imageUrl: "https://raw.githubusercontent.com/zachhandley/FlagPlaylist/main/flagplaylist.png"
 artifacts:
   - "Jellyfin.Plugin.FlagPlaylist.dll"
 changelog: |-

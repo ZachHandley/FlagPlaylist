@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths-ignore:
       - '**.md'
+      - '**.png'
   pull_request:
     branches: [main]
 
@@ -21,21 +22,24 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Restore
-        run: dotnet restore
-
-      - name: Build
-        run: dotnet build --configuration Release --no-restore
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
 
       - name: Install JPRM
-        run: python3 -m pip install --user jprm
+        run: pip install jprm
 
-      - name: Package with JPRM
-        run: python3 -m jprm --verbosity=debug plugin build . -o ./artifacts
+      - name: Build and package with JPRM
+        run: |
+          mkdir -p artifacts
+          jprm --verbosity=debug plugin build "." --dotnet-configuration Release --output="./artifacts"
+          echo "Built artifacts:"
+          ls -la ./artifacts/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: flagplaylist-plugin
-          path: ./artifacts/*.zip
+          path: ./artifacts/
           if-no-files-found: error
