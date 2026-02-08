@@ -1,6 +1,30 @@
 # FlagPlaylist
 
+<p align="center">
+  <img src="flagplaylist.png" alt="FlagPlaylist" width="128" />
+</p>
+
 A Jellyfin plugin that creates per-user "flag" playlists for reporting broken or corrupt media. Integrates with Radarr and Sonarr to automatically blacklist, delete, and re-fetch flagged content.
+
+## Installation
+
+### From Plugin Repository (Recommended)
+
+1. In Jellyfin, go to **Admin Dashboard → Plugins → Repositories**
+2. Click **+** and add:
+   - **Name**: `FlagPlaylist`
+   - **URL**: `https://zachhandley.github.io/FlagPlaylist/manifest.json`
+3. Go to **Catalog**, find **FlagPlaylist** under General, and install it
+4. Restart Jellyfin
+
+### Manual Installation
+
+1. Download the latest `.zip` from [Releases](https://github.com/zachhandley/FlagPlaylist/releases)
+2. Extract `Jellyfin.Plugin.FlagPlaylist.dll` to your plugins directory:
+   - **Linux**: `/var/lib/jellyfin/plugins/FlagPlaylist/`
+   - **Docker**: `/config/plugins/FlagPlaylist/`
+   - **Windows**: `%LocalAppData%\jellyfin\plugins\FlagPlaylist\`
+3. Restart Jellyfin
 
 ## How It Works
 
@@ -16,7 +40,7 @@ A Jellyfin plugin that creates per-user "flag" playlists for reporting broken or
 - **Cross-platform** - Uses Jellyfin playlists, works from any client
 - **Multiple *arr instances** - Supports multiple Radarr and Sonarr instances (e.g., separate Sonarr for anime)
 - **Configurable workflow** - Choose to blacklist releases, delete files, or just trigger re-search
-- **Admin dashboard** - View all flagged items, approve/dismiss/delete flags
+- **Admin sidebar dashboard** - Flagged Media appears in the admin sidebar for quick access
 - **Per-instance testing** - Test connection to each *arr instance from the config page
 - **Extensible architecture** - Designed to support additional *arr services in the future
 
@@ -32,31 +56,20 @@ A Jellyfin plugin that creates per-user "flag" playlists for reporting broken or
 
 In the Jellyfin admin dashboard, go to **Plugins → FlagPlaylist**:
 
-- **Flag Playlist Name** - Name of the playlist created for each user
-- **Poll Interval** - How often to check for new flagged items (minutes)
+- **Flag Playlist Name** - Name of the playlist created for each user (default: "Broken Stuff")
+- **Poll Interval** - How often to check for new flagged items in minutes (default: 5)
 - **Auto-send to *arr** - Automatically process flags without admin review
 - **Delete before re-search** - Delete the existing file before triggering a new search
-- **Blacklist release** - Add the current release to the blocklist to prevent re-downloading the same file
-- **Radarr/Sonarr Instances** - Add multiple instances with URL, API key, and test connectivity
+- **Blacklist release** - Blocklist the release so the same broken file won't be re-downloaded
+- **Radarr/Sonarr Instances** - Add multiple instances with name, URL, API key, and test connectivity
 
 ## Building
 
 ```bash
-cd Jellyfin.Plugin.FlagPlaylist
 dotnet build -c Release
 ```
 
-The plugin DLL will be at `bin/Release/net8.0/Jellyfin.Plugin.FlagPlaylist.dll`.
-
-## Installation
-
-1. Build the plugin or download a release
-2. Copy `Jellyfin.Plugin.FlagPlaylist.dll` to your Jellyfin plugins directory:
-   - **Linux**: `/var/lib/jellyfin/plugins/FlagPlaylist/`
-   - **Docker**: Mount to `/config/plugins/FlagPlaylist/`
-   - **Windows**: `%LocalAppData%\jellyfin\plugins\FlagPlaylist\`
-3. Restart Jellyfin
-4. Configure the plugin in Admin Dashboard → Plugins → FlagPlaylist
+The plugin DLL will be at `Jellyfin.Plugin.FlagPlaylist/bin/Release/net8.0/Jellyfin.Plugin.FlagPlaylist.dll`.
 
 ## Requirements
 
