@@ -50,3 +50,18 @@ jobs:
           files: ./artifacts/*.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Trigger manifest publish
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'publish-repo.yaml',
+              ref: 'main',
+              inputs: {
+                tag: 'v${{ steps.version.outputs.version }}'
+              }
+            });
+
